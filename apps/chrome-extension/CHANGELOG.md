@@ -1,5 +1,11 @@
 # scripture-guide-chrome-extension
 
+## 2.2.13
+
+### Patch Changes
+
+- 3b92b00: A badge that replaces a site's link opens the version that link named (biblegateway "version=NASB", bible.com, biblehub, esv.org), shown as the chip.
+
 ## 2.2.12
 
 ### Patch Changes
