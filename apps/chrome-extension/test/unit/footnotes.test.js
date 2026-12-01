@@ -221,6 +221,35 @@ describe('runs of separately linked citations (josephlied.com)', () => {
     expect(p.innerHTML).toBe('(<a href="/1">D&amp;C 76:21</a>; <a href="/2">132:15-17</a>).');
   });
 
+  test('a continuation link folds into the badge before it as one link', () => {
+    document.body.innerHTML = '<p>(<a href="/1">D&C 76:21</a>;<span>&nbsp;</span><a href="/2">132:15-17</a><span>).</span></p>';
+    const [a1, a2] = document.querySelectorAll('a');
+    const b = fn.takeOverAnchor(a1, { ref: 'Doctrine and Covenants 76:21' }, { stack: true });
+    expect(fn.extendTakeover(b, a2, '132:15-17', 'Doctrine and Covenants 132:15-17')).toBe(true);
+    const stack = fn.stackOriginals([b], b);
+    const p = document.querySelector('p');
+    expect(p.querySelectorAll('a.sg_autolink').length).toBe(1);
+    expect(b.textContent).toBe('D&C 76:21;\u00a0132:15-17');
+    expect(b.getAttribute('href')).toBe('https://scripture.guide/' +
+      require('scripture-guide').toSlug('Doctrine and Covenants 76:21; 132:15-17'));
+    expect(p.textContent).toBe('(D&C 76:21;\u00a0132:15-17).');
+    expect([...stack.querySelectorAll('a.sg_origlink')].map((o) => o.getAttribute('href'))).toEqual(['/1', '/2']);
+    expect(stack.lastElementChild.getAttribute('aria-label')).toBe('Open the original link for Doctrine and Covenants 132:15-17');
+
+    fn.removeAllReflinks(document);
+    expect(p.innerHTML).toBe('(<a href="/1">D&amp;C 76:21</a>;<span>&nbsp;</span><a href="/2">132:15-17</a><span>).</span>');
+  });
+
+  test('a link that is not right after the badge is not folded in', () => {
+    document.body.innerHTML = '<p><a href="/1">Isa 9:6</a> see <b>x</b> <a href="/2">40:8</a></p>';
+    const [a1, a2] = document.querySelectorAll('a');
+    const b = fn.takeOverAnchor(a1, { ref: 'Isaiah 9:6' }, { stack: true });
+    document.body.querySelector('p').appendChild(document.createElement('i'));
+    const other = document.createElement('a'); document.body.appendChild(other);
+    expect(fn.extendTakeover(b, other, '40:8', 'Isaiah 40:8')).toBe(false);
+    expect(b.textContent).toBe('Isa 9:6');
+  });
+
   test('a single badge keeps its icon right after it, with no stack', () => {
     document.body.innerHTML = '<p><a href="/1">Acts 4:12</a></p>';
     const b = fn.takeOverAnchor(document.querySelector('a'), { ref: 'Acts 4:12' }, { stack: true });

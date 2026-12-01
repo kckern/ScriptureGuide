@@ -156,20 +156,14 @@ export function isWholeReference(text, match) {
 
 // The site's link becomes one of our badges to scripture.guide. The site's original destination
 // is kept as a small chain-link icon; a run of taken-over links shares one stack of those icons
-// after the run (see stackOriginals). The original element is kept so removeAllReflinks can put
-// it back.
-const takeovers = new WeakMap(); // our badge -> { anchor: the site's link, original: its icon link }
-export function takeOverAnchor(anchor, match, { stack = false } = {}) {
-  const doc = anchor.ownerDocument;
-  const text = anchor.textContent;
-  const badge = doc.createElement('a');
-  badge.className = 'sg_autolink sg_takeover';
-  badge.textContent = text;
-  badge.setAttribute('href', 'https://scripture.guide/' + toSlug(match.ref || text.trim()));
-  badge.setAttribute('target', '_blank');
-  badge.setAttribute('rel', 'noopener noreferrer');
+// after the run (see stackOriginals). The replaced nodes are kept so removeAllReflinks can put
+// them back.
+// our badge -> { parts: the site's nodes it replaced, in order; originals: icon links; refs }
+const takeovers = new WeakMap();
 
-  const label = 'Open the original link for ' + (match.ref || text.trim());
+function originalIcon(anchor, ref) {
+  const doc = anchor.ownerDocument;
+  const label = 'Open the original link for ' + (ref || anchor.textContent.trim());
   const original = doc.createElement('a');
   original.className = 'sg_origlink';
   original.setAttribute('href', anchor.getAttribute('href') || '');
@@ -178,17 +172,54 @@ export function takeOverAnchor(anchor, match, { stack = false } = {}) {
   original.setAttribute('title', label);
   original.setAttribute('aria-label', label);
   original.appendChild(makeIcon(doc, ORIGINAL_LINK_SVG));
+  return original;
+}
 
+export function takeOverAnchor(anchor, match, { stack = false } = {}) {
+  const doc = anchor.ownerDocument;
+  const text = anchor.textContent;
+  const ref = match.ref || text.trim();
+  const badge = doc.createElement('a');
+  badge.className = 'sg_autolink sg_takeover';
+  badge.textContent = text;
+  badge.setAttribute('href', 'https://scripture.guide/' + toSlug(ref));
+  badge.setAttribute('target', '_blank');
+  badge.setAttribute('rel', 'noopener noreferrer');
+
+  const original = originalIcon(anchor, match.ref);
   anchor.replaceWith(badge);
   if (!stack) badge.after(original);
-  takeovers.set(badge, { anchor, original });
+  takeovers.set(badge, { parts: [anchor], originals: [original], refs: [ref] });
   return badge;
+}
+
+// Fold a continuation link ("40:8" after "Isa 9:6-7") and the joiner before it into `badge`, so
+// "Isa 9:6-7; 40:8" is one link to both. `ref` is the continuation's own reference, without
+// the book ("40:8"). Returns false (and changes nothing) unless the link follows the badge with
+// only joiner nodes between.
+export function extendTakeover(badge, anchor, ref, fullRef) {
+  const t = takeovers.get(badge);
+  if (!t) return false;
+  const gap = [];
+  let n = badge.nextSibling;
+  while (n && n !== anchor) { gap.push(n); n = n.nextSibling; }
+  if (n !== anchor) return false;
+  badge.textContent += gap.map((g) => g.textContent).join('') + anchor.textContent;
+  for (const g of gap) g.remove();
+  t.parts.push(...gap, anchor);
+  t.originals.push(originalIcon(anchor, fullRef));
+  t.refs.push(ref);
+  anchor.remove();
+  const combined = t.refs.join('; ');
+  badge.setAttribute('href', 'https://scripture.guide/' + toSlug(combined));
+  badge.setAttribute('title', combined);
+  return true;
 }
 
 // Put the original-link icons of a run's badges together, overlapping, right after `after`
 // (the run's last element). A single icon goes in on its own.
 export function stackOriginals(badges, after) {
-  const originals = badges.map((b) => takeovers.get(b)).filter(Boolean).map((t) => t.original);
+  const originals = badges.map((b) => takeovers.get(b)).filter(Boolean).flatMap((t) => t.originals);
   if (!originals.length || !after) return null;
   if (originals.length === 1) { after.after(originals[0]); return originals[0]; }
   const stack = after.ownerDocument.createElement('span');
@@ -202,8 +233,8 @@ export function removeAllReflinks(root) {
   for (const badge of [...root.querySelectorAll('a.sg_takeover')]) {
     const t = takeovers.get(badge);
     if (!t) continue;
-    t.original.remove();
-    badge.replaceWith(t.anchor);
+    for (const o of t.originals) o.remove();
+    badge.replaceWith(...t.parts);
   }
   for (const el of [...root.querySelectorAll('.sg_origstack')]) el.remove();
   for (const el of [...root.querySelectorAll('a.sg_reflink')]) el.remove();

@@ -14,7 +14,7 @@ import { collectCandidates, isCandidate } from './detect.js';
 import { removeAllAnnotations } from './annotate.js';
 import {
   collectAnchorGroups, annotateAnchor, removeAllReflinks, isWholeReference, takeOverAnchor,
-  stackOriginals, isBareChapterVerse, withoutFollowing, bookOf, MARK
+  stackOriginals, extendTakeover, isBareChapterVerse, withoutFollowing, bookOf, MARK
 } from './footnotes.js';
 import { createQueue } from './scheduler.js';
 import { createObserver } from './observer.js';
@@ -116,6 +116,7 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
     const combined = [];
     const badges = [];
     let lastKept = null;
+    let lastBadge = null; // the badge just made, while nothing else has come after it
     let book = null; // book of the run's last reference, for bare "40:8" links
     const options = { ...detectOptions(), contextAware: governor.contextAware && settings.detection.contextAware };
     const start = performance.now();
@@ -125,22 +126,29 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
       let matches = null;
       try { matches = text ? findReferences(text, options) : null; } catch (e) { /* skip */ }
       anchor.setAttribute(MARK, 'true');
-      if (!matches || !matches.length) continue;
+      if (!matches || !matches.length) { lastBadge = null; continue; }
       book = bookOf(matches[matches.length - 1].ref) || book;
       if (matches.length === 1 && isWholeReference(text, matches[0])) {
-        badges.push(takeOverAnchor(anchor, matches[0], { stack: true }));
+        // A bare "40:8" right after the badge for "Isa 9:6-7" joins it as one link.
+        const prev = badges[badges.length - 1];
+        const own = withoutFollowing(anchor.textContent);
+        if (!(bare && prev === lastBadge && extendTakeover(prev, anchor, own, matches[0].ref))) {
+          badges.push(takeOverAnchor(anchor, matches[0], { stack: true }));
+        }
+        lastBadge = badges[badges.length - 1];
       } else {
         combined.push(...matches);
         lastKept = anchor;
+        lastBadge = null;
       }
     }
     governor.recordLocal(performance.now() - start);
     const reflink = combined.length && lastKept ? annotateAnchor(lastKept, combined) : null;
     if (badges.length) {
       // The icons go after whichever comes last in the run: the last badge or the 🔗.
-      const lastBadge = badges[badges.length - 1];
-      const end = reflink && (lastBadge.compareDocumentPosition(reflink) & Node.DOCUMENT_POSITION_FOLLOWING)
-        ? reflink : lastBadge;
+      const tail = badges[badges.length - 1];
+      const end = reflink && (tail.compareDocumentPosition(reflink) & Node.DOCUMENT_POSITION_FOLLOWING)
+        ? reflink : tail;
       stackOriginals(badges, end);
     }
   };
