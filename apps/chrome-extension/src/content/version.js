@@ -56,3 +56,24 @@ export function versionAfterQuote(text) {
 export function versionUrl(slug, refSlug) {
   return 'https://scripture.guide/' + (slug ? slug + '/' : '') + refSlug;
 }
+
+// The version a site's own link opens, read from its URL: biblegateway "?version=NASB",
+// bible.com ".../JHN.3.16.NIV", biblehub "/nasb/...", esv.org. Returns the abbreviation
+// ("NASB") or null. KJV, the default, counts as none.
+const BY_LOWER = Object.fromEntries(Object.keys(VERSIONS).map((k) => [k.toLowerCase(), k]));
+export function versionFromHref(href) {
+  let url;
+  try { url = new URL(href, 'https://example.invalid/'); } catch (e) { return null; }
+  const host = url.hostname.replace(/^www\./, '');
+  let name = null;
+  if (host === 'biblegateway.com') name = (url.searchParams.get('version') || '').split(/[;,]/)[0];
+  else if (host === 'bible.com') name = (/\.([A-Za-z][A-Za-z0-9]*)$/.exec(url.pathname) || [])[1];
+  else if (host === 'biblehub.com') name = url.pathname.split('/')[1];
+  else if (host === 'esv.org') name = 'ESV';
+  const key = name && BY_LOWER[name.trim().toLowerCase()];
+  return key && VERSIONS[key] !== 'kjv' ? key : null;
+}
+
+export function versionSlug(name) {
+  return VERSIONS[name] || null;
+}

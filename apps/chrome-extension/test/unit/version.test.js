@@ -1,6 +1,6 @@
-import { versionAt, versionAfterQuote } from '../../src/content/version.js';
+import { versionAt, versionAfterQuote, versionFromHref } from '../../src/content/version.js';
 import { annotateTextNode } from '../../src/content/annotate.js';
-import { takeOverAnchor, absorbVersion, removeAllReflinks } from '../../src/content/footnotes.js';
+import { takeOverAnchor, absorbVersion, applyLinkVersion, extendTakeover, removeAllReflinks } from '../../src/content/footnotes.js';
 
 describe('versionAt', () => {
   test.each([
@@ -103,4 +103,54 @@ test('a bracketed version becomes the chip, and removal restores the brackets', 
   expect(p.textContent).toBe('see John 3:16ESV here');
   require('../../src/content/annotate.js').removeAllAnnotations(document.body);
   expect(p.textContent).toBe('see John 3:16 (ESV) here');
+});
+
+describe('versionFromHref', () => {
+  test.each([
+    ['https://www.biblegateway.com/passage/?search=James%202:14-26;&version=NASB', 'NASB'],
+    ['https://www.biblegateway.com/passage/?search=John+3:16&version=esv;niv', 'ESV'],
+    ['https://www.bible.com/bible/111/JHN.3.16.NIV', 'NIV'],
+    ['https://biblehub.com/nasb/james/2-13.htm', 'NASB'],
+    ['https://www.esv.org/John+3:16/', 'ESV'],
+  ])('%s -> %s', (href, name) => {
+    expect(versionFromHref(href)).toBe(name);
+  });
+
+  test.each([
+    'https://www.biblegateway.com/passage/?search=Psalm+12%3A6-7&version=KJV',  // the default
+    'https://www.biblegateway.com/passage/?search=Psalm+12',                    // none named
+    'https://www.biblegateway.com/passage/?search=Psalm+12&version=XYZ',         // not one we serve
+    'https://www.churchofjesuschrist.org/study/scriptures/dc-testament/dc/76?lang=eng',
+    'not a url ::',
+  ])('%s -> null', (href) => {
+    expect(versionFromHref(href)).toBeNull();
+  });
+});
+
+describe('version from the site link', () => {
+  test('a badge opens the version its link named, with the chip', () => {
+    document.body.innerHTML = '<p>(<a href="https://www.biblegateway.com/passage/?search=Mal+2:16&version=NASB">Mal 2:16</a>)</p>';
+    const b = takeOverAnchor(document.querySelector('a'), { ref: 'Malachi 2:16' }, { stack: true });
+    expect(applyLinkVersion(b)).toBe(true);
+    expect(b.getAttribute('href')).toBe('https://scripture.guide/nasb/malachi.2.16');
+    expect(b.querySelector('.sg_version').textContent).toBe('NASB');
+  });
+
+  test('merged links with different versions keep the default', () => {
+    document.body.innerHTML = '<p><a href="https://www.biblegateway.com/?version=NASB">Mal 2:16</a>; ' +
+      '<a href="https://www.biblegateway.com/?version=KJV">3:1</a></p>';
+    const [a1, a2] = document.querySelectorAll('a');
+    const b = takeOverAnchor(a1, { ref: 'Malachi 2:16' }, { stack: true });
+    extendTakeover(b, a2, '3:1', 'Malachi 3:1');
+    expect(applyLinkVersion(b)).toBe(false);
+    expect(b.getAttribute('href')).toBe('https://scripture.guide/malachi.2.16;3.1');
+  });
+
+  test('a version written in the text wins', () => {
+    document.body.innerHTML = '<p><a href="https://www.biblegateway.com/?version=NIV">James 2:13</a>, NASB</p>';
+    const b = takeOverAnchor(document.querySelector('a'), { ref: 'James 2:13' }, { stack: true });
+    absorbVersion(b);
+    expect(applyLinkVersion(b)).toBe(false);
+    expect(b.getAttribute('href')).toBe('https://scripture.guide/nasb/james.2.13');
+  });
 });

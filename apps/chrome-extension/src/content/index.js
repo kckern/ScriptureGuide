@@ -14,7 +14,7 @@ import { collectCandidates, isCandidate } from './detect.js';
 import { removeAllAnnotations } from './annotate.js';
 import {
   collectAnchorGroups, annotateAnchor, removeAllReflinks, isWholeReference, takeOverAnchor,
-  stackOriginals, extendTakeover, absorbVersion, isBareChapterVerse, withoutFollowing, bookOf, MARK
+  stackOriginals, extendTakeover, absorbVersion, applyLinkVersion, isBareChapterVerse, withoutFollowing, bookOf, MARK
 } from './footnotes.js';
 import { createQueue } from './scheduler.js';
 import { createObserver } from './observer.js';
@@ -148,7 +148,8 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
     governor.recordLocal(performance.now() - start);
     const reflink = combined.length && lastKept ? annotateAnchor(lastKept, combined) : null;
     if (badges.length) {
-      absorbVersion(badges[badges.length - 1]);
+      const textVersion = absorbVersion(badges[badges.length - 1]);
+      for (const b of textVersion ? badges.slice(0, -1) : badges) applyLinkVersion(b);
       // The icons go after whichever comes last in the run: the last badge or the 🔗.
       const tail = badges[badges.length - 1];
       const end = reflink && (tail.compareDocumentPosition(reflink) & Node.DOCUMENT_POSITION_FOLLOWING)

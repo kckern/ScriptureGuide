@@ -4,7 +4,7 @@
 // page's own links.
 
 import { toSlug } from 'scripture-guide';
-import { versionAt, versionAfterQuote, versionUrl, versionChip } from './version.js';
+import { versionAt, versionAfterQuote, versionUrl, versionChip, versionFromHref, versionSlug } from './version.js';
 
 export const MARK = 'data-sg-reflinked';
 
@@ -190,7 +190,8 @@ export function takeOverAnchor(anchor, match, { stack = false } = {}) {
   const original = originalIcon(anchor, match.ref);
   anchor.replaceWith(badge);
   if (!stack) badge.after(original);
-  takeovers.set(badge, { parts: [anchor], originals: [original], refs: [ref] });
+  takeovers.set(badge, { parts: [anchor], originals: [original], refs: [ref],
+    linkVersions: [versionFromHref(anchor.getAttribute('href') || '')] });
   return badge;
 }
 
@@ -210,6 +211,7 @@ export function extendTakeover(badge, anchor, ref, fullRef) {
   t.parts.push(...gap, anchor);
   t.originals.push(originalIcon(anchor, fullRef));
   t.refs.push(ref);
+  t.linkVersions.push(versionFromHref(anchor.getAttribute('href') || ''));
   anchor.remove();
   const combined = t.refs.join('; ');
   badge.setAttribute('href', 'https://scripture.guide/' + toSlug(combined));
@@ -239,6 +241,19 @@ export function absorbVersion(badge) {
   t.parts.push(kept); // put back on removal
   if (rest) next.nodeValue = rest; else next.remove();
   badge.setAttribute('href', versionUrl(version.slug, toSlug(t.refs.join('; '))));
+  return true;
+}
+
+// With no version in the text, the version the site's own links opened (biblegateway
+// "?version=NASB") picks the translation and shows as the chip. Every link folded into the badge
+// must name the same version; a mix, or any link without one, leaves the default.
+export function applyLinkVersion(badge) {
+  const t = takeovers.get(badge);
+  if (!t || badge.querySelector('.sg_version')) return false;
+  const name = t.linkVersions[0];
+  if (!name || t.linkVersions.some((v) => v !== name)) return false;
+  badge.appendChild(versionChip(badge.ownerDocument, name));
+  badge.setAttribute('href', versionUrl(versionSlug(name), toSlug(t.refs.join('; '))));
   return true;
 }
 
