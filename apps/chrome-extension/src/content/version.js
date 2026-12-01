@@ -20,7 +20,17 @@ const AFTER = new RegExp('^(?:\\s*,\\s*|\\s+)(' + NAMES + ')(?![\\w])|^\\s*\\(\\
 export function versionAt(text) {
   const m = AFTER.exec(text || '');
   if (!m) return null;
-  return { slug: VERSIONS[m[1] || m[2]], length: m[0].length };
+  const name = m[1] || m[2];
+  return { slug: VERSIONS[name], name, length: m[0].length };
+}
+
+// The small chip naming the version inside a badge: "James 2:13 [NASB]". The comma or brackets
+// around the version are dropped; the badge keeps the text as written for restoring.
+export function versionChip(doc, name) {
+  const chip = doc.createElement('span');
+  chip.className = 'sg_version';
+  chip.textContent = name;
+  return chip;
 }
 
 // A quotation right after the reference, then the version in brackets:

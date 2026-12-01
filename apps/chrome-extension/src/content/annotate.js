@@ -4,11 +4,14 @@
 // sibling nodes, event listeners, and HTML-special characters are preserved.
 
 import { toSlug } from 'scripture-guide';
-import { versionAt, versionAfterQuote, versionUrl } from './version.js';
+import { versionAt, versionAfterQuote, versionUrl, versionChip } from './version.js';
 
 // matches: [{ start, end, text, ref, verse_ids }] with offsets into
 // textNode.nodeValue. `processed` (a WeakSet) records the plain text nodes we
 // create so the scanner won't re-examine them.
+// The text a badge replaced, when it differs from what the badge shows (a version chip).
+const ORIGINAL_TEXT = 'data-sg-text';
+
 export function annotateTextNode(textNode, matches, processed) {
   const parent = textNode.parentNode;
   if (!parent || !matches || !matches.length) return { links: [] };
@@ -44,7 +47,7 @@ export function annotateTextNode(textNode, matches, processed) {
       const quoted = versionAfterQuote(text.slice(m.end));
       if (quoted && fits(quoted.end)) slug = quoted.slug;
     }
-    const label = text.slice(m.start, end);
+    const label = text.slice(m.start, m.end);
     const url = versionUrl(slug, toSlug(m.ref || label));
     let a;
     if (inAnchor) {
@@ -62,6 +65,10 @@ export function annotateTextNode(textNode, matches, processed) {
       a.setAttribute('href', url);
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener noreferrer');
+    }
+    if (end > m.end) {
+      a.appendChild(versionChip(doc, version.name));
+      a.setAttribute(ORIGINAL_TEXT, text.slice(m.start, end));
     }
     frag.appendChild(a);
     links.push(a);
@@ -81,7 +88,8 @@ export function removeAllAnnotations(root) {
   for (const a of links) {
     const parent = a.parentNode;
     if (!parent) continue;
-    parent.replaceChild(a.ownerDocument.createTextNode(a.textContent), a);
+    const original = a.getAttribute(ORIGINAL_TEXT) ?? a.textContent;
+    parent.replaceChild(a.ownerDocument.createTextNode(original), a);
     parent.normalize();
   }
 }

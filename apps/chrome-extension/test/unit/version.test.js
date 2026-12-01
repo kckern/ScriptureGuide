@@ -10,7 +10,7 @@ describe('versionAt', () => {
     [', NASB95;', 'nasb', 8],
     [' NIrV', 'nirv', 5],
   ])('%j -> %s', (text, slug, length) => {
-    expect(versionAt(text)).toEqual({ slug, length });
+    expect(versionAt(text)).toMatchObject({ slug, length });
   });
 
   test.each([', net gain', ' web page', ', NASA', ' NIVA', '; NASB', ' (ESV', 'NASB'])('%j is not a version', (text) => {
@@ -26,8 +26,11 @@ describe('version in plain text', () => {
     p.firstChild.nodeValue = text;
     const start = text.indexOf('James');
     const { links } = annotateTextNode(p.firstChild, [{ start, end: start + 10, ref: 'James 2:13' }]);
-    expect(links[0].textContent).toBe('James 2:13, NASB');
+    expect(links[0].firstChild.nodeValue).toBe('James 2:13');
+    expect(links[0].querySelector('.sg_version').textContent).toBe('NASB');
     expect(links[0].getAttribute('href')).toBe('https://scripture.guide/nasb/james.2.13');
+    expect(p.textContent).toBe('"For judgment" (James 2:13NASB). God');
+    require('../../src/content/annotate.js').removeAllAnnotations(document.body);
     expect(p.textContent).toBe(text);
   });
 
@@ -47,9 +50,10 @@ describe('version after a taken-over link', () => {
     const b = takeOverAnchor(document.querySelector('a'), { ref: 'James 2:13' });
     b.nextSibling.remove(); // the icon placed right after; absorb runs before icons in the real flow
     expect(absorbVersion(b)).toBe(true);
-    expect(b.textContent).toBe('James 2:13, NASB');
+    expect(b.firstChild.nodeValue).toBe('James 2:13');
+    expect(b.querySelector('.sg_version').textContent).toBe('NASB');
     expect(b.getAttribute('href')).toBe('https://scripture.guide/nasb/james.2.13');
-    expect(document.querySelector('p').textContent).toBe('(James 2:13, NASB). God');
+    expect(document.querySelector('p').textContent).toBe('(James 2:13NASB). God');
     removeAllReflinks(document);
     expect(document.querySelector('p').textContent).toBe('(James 2:13, NASB). God');
     expect(document.querySelector('p a').getAttribute('href')).toBe('/j');
@@ -87,4 +91,16 @@ test('plain text: the quote stays outside the badge, the link opens the version'
   expect(links[0].textContent).toBe('1 Thessalonians 5:19\u201321');
   expect(links[0].getAttribute('href')).toBe('https://scripture.guide/esv/1.thessalonians.5.19-21');
   expect(p.textContent).toBe(text);
+});
+
+test('a bracketed version becomes the chip, and removal restores the brackets', () => {
+  document.body.innerHTML = '<p>x</p>';
+  const p = document.querySelector('p');
+  p.firstChild.nodeValue = 'see John 3:16 (ESV) here';
+  const { links } = annotateTextNode(p.firstChild, [{ start: 4, end: 13, ref: 'John 3:16' }]);
+  expect(links[0].firstChild.nodeValue).toBe('John 3:16');
+  expect(links[0].querySelector('.sg_version').textContent).toBe('ESV');
+  expect(p.textContent).toBe('see John 3:16ESV here');
+  require('../../src/content/annotate.js').removeAllAnnotations(document.body);
+  expect(p.textContent).toBe('see John 3:16 (ESV) here');
 });

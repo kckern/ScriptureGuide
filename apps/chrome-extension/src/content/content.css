@@ -139,3 +139,21 @@ span.sg_origstack:hover a.sg_origlink,
 span.sg_origstack:focus-within a.sg_origlink { margin-left: 0.1em !important; }
 span.sg_origstack:hover a.sg_origlink:first-child,
 span.sg_origstack:focus-within a.sg_origlink:first-child { margin-left: 0 !important; }
+
+/* The Bible version a badge opens ("James 2:13 NASB"): a small outlined chip inside the badge. */
+a.sg_autolink span.sg_version,
+span.sg_inlink span.sg_version {
+  display: inline !important;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+  font-size: 0.62em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1 !important;
+  color: #552B1B !important;
+  border: 1px solid rgba(85, 43, 27, 0.45) !important;
+  border-radius: 3px !important;
+  padding: 0 0.3em !important;
+  margin-left: 0.4em !important;
+  vertical-align: 0.15em !important;
+  background: transparent !important;
+}

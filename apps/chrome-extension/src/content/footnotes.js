@@ -4,7 +4,7 @@
 // page's own links.
 
 import { toSlug } from 'scripture-guide';
-import { versionAt, versionAfterQuote, versionUrl } from './version.js';
+import { versionAt, versionAfterQuote, versionUrl, versionChip } from './version.js';
 
 export const MARK = 'data-sg-reflinked';
 
@@ -234,7 +234,7 @@ export function absorbVersion(badge) {
   }
   const taken = next.nodeValue.slice(0, version.length);
   const rest = next.nodeValue.slice(version.length);
-  badge.textContent += taken;
+  badge.appendChild(versionChip(badge.ownerDocument, version.name));
   const kept = badge.ownerDocument.createTextNode(taken);
   t.parts.push(kept); // put back on removal
   if (rest) next.nodeValue = rest; else next.remove();
