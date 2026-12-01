@@ -1,5 +1,11 @@
 # scripture-guide-chrome-extension
 
+## 2.2.12
+
+### Patch Changes
+
+- 28a3674: The version after a reference shows as a small outlined chip inside the badge ("James 2:13 NASB"), in place of the comma or brackets around it.
+
 ## 2.2.11
 
 ### Patch Changes
