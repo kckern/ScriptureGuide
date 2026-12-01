@@ -674,6 +674,20 @@ const getRanges = function(ref) {
     };
     return ranges;
 }
+// A range end written with only the digits that change ("Eph 3:20-1" is 3:20-21, "Ps 119:105-12"
+// is 105-112). Expanded only when the end is shorter than the start (so "1:9-1" or "1:20-15" stays
+// a typo), the expansion lands after the start (rolling over once: "98-2" is 98-102), and that verse
+// exists in the chapter. Anything else returns the end as written, which the caller treats as no
+// range.
+const expandElidedEnd = function(start, endText, maxVerse) {
+    const end = parseInt(endText);
+    const startText = String(start);
+    if (!(end < start) || String(endText).length >= startText.length) return end;
+    const tail = String(endText).length;
+    let expanded = parseInt(startText.slice(0, startText.length - tail) + endText);
+    if (expanded <= start) expanded += Math.pow(10, tail);
+    return maxVerse && expanded <= maxVerse ? expanded : end;
+}
 const loadVerseIds = function(book, ranges, config, limit = MAX_RANGE_SIZE) {
     let refIndex = loadRefIndex(config);
     let verseList = [];
@@ -695,7 +709,7 @@ const loadVerseIds = function(book, ranges, config, limit = MAX_RANGE_SIZE) {
 
         if (end === '') end = start;
         if (end === 'X') end = loadMaxVerse(book, chapter, config);
-        else end = parseInt(end);
+        else end = expandElidedEnd(start, end, loadMaxVerse(book, chapter, config));
 
         // Validate verse bounds
         start = Math.max(1, Math.min(start, MAX_VERSE));
