@@ -40,16 +40,36 @@ function makeIcon(doc, svgSource = ICON_SVG) {
   return span;
 }
 
+// Link text that is only a chapter and verse ("40:8", "132:15-23, 29, 37", "12:13ff."). Sites that link each
+// citation separately write "Isa 9:6-7; 40:8", so such a link takes its book from the link before it.
+const BARE_CHAPTER_VERSE = /^\s*\d{1,3}:\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?(?:\s*,\s*\d{1,3}(?:\s*[-\u2013\u2014]\s*\d{1,3})?)*(?:\s*ff?\b)?[\s.,;)]*$/;
+export function isBareChapterVerse(text) {
+  return typeof text === 'string' && BARE_CHAPTER_VERSE.test(text);
+}
+
+// "12:13ff." ("and following") is read as 12:13 when parsing; the badge keeps the text as written.
+export function withoutFollowing(text) {
+  return text.trim().replace(/\s*ff?\b\.?(?=[\s,;)]*$)/, '');
+}
+
+// The book of a parsed reference: "Doctrine and Covenants 76:21" -> "Doctrine and Covenants".
+export function bookOf(ref) {
+  const m = /^(.*\D)\s+\d+(?::.*)?$/.exec((ref || '').trim());
+  return m ? m[1].trim() : null;
+}
+
 // Is this an <a> worth checking: has a digit and a letter (cheap pre-filter),
 // isn't one of our own elements, isn't already handled, and is short enough to
-// be a reference rather than a paragraph.
+// be a reference rather than a paragraph. A bare chapter:verse link is a candidate
+// too; collectAnchorGroups keeps it only when it continues a run.
 export function isAnchorCandidate(a) {
   if (!a || a.tagName !== 'A') return false;
   if (a.classList.contains('sg_autolink') || a.classList.contains('sg_reflink') ||
       a.classList.contains('sg_origlink')) return false;
   if (a.hasAttribute(MARK)) return false;
   const t = a.textContent;
-  return !!t && t.length <= 60 && /\d/.test(t) && /[A-Za-z]/.test(t);
+  if (!t || t.length > 60 || !/\d/.test(t)) return false;
+  return /[A-Za-z]/.test(t) || isBareChapterVerse(t);
 }
 
 // Candidate anchors within `root`, including `root` itself when it is an anchor
@@ -62,15 +82,17 @@ export function collectAnchorCandidates(root) {
 
 // True when anchor `b` follows anchor `a` with nothing between them but joiner
 // text — ";", ",", "and", whitespace — so they read as one citation
-// ("D&C 28:7; D&C 64:5"). Any element in the gap (or a different parent) breaks
-// the run.
+// ("D&C 28:7; D&C 64:5"). An element in the gap breaks the run unless it only
+// wraps joiner text (josephlied.com writes "<span>&nbsp;</span>"); so does a
+// different parent.
 const JOINER_GAP = /^[\s;,]*(?:and\b[\s;,]*)?$/i;
 function adjacentByJoiner(a, b) {
   let n = a.nextSibling;
   let gap = '';
   while (n && n !== b) {
     if (n.nodeType === 3) gap += n.nodeValue;
-    else return false; // an element (not b) between -> not a plain run
+    else if (n.nodeType === 1 && !n.firstElementChild && n.tagName !== 'A') gap += n.textContent;
+    else return false; // a link or nested markup between -> not a plain run
     n = n.nextSibling;
   }
   if (n !== b) return false; // b is not a following sibling of a
@@ -79,7 +101,8 @@ function adjacentByJoiner(a, b) {
 
 // Group candidate anchors into runs of back-to-back references separated only
 // by joiners. Each run gets a single 🔗 (after its last anchor). Returns an
-// array of arrays (singletons for lone references).
+// array of arrays (singletons for lone references). A bare chapter:verse link
+// with no named reference before it in its run has no book, so it is dropped.
 export function collectAnchorGroups(root) {
   const anchors = collectAnchorCandidates(root);
   const groups = [];
@@ -89,7 +112,8 @@ export function collectAnchorGroups(root) {
     while (i + 1 < anchors.length && adjacentByJoiner(anchors[i], anchors[i + 1])) {
       group.push(anchors[++i]);
     }
-    groups.push(group);
+    while (group.length && isBareChapterVerse(group[0].textContent)) group.shift();
+    if (group.length) groups.push(group);
     i++;
   }
   return groups;
@@ -130,11 +154,12 @@ export function isWholeReference(text, match) {
   return LEADING.test(text.slice(0, match.start)) && TRAILING.test(text.slice(match.end));
 }
 
-// The site's link becomes one of our badges to scripture.guide, and a small chain-link icon
-// right after it keeps the site's original destination. The original element is kept so
-// removeAllReflinks can put it back.
-const originals = new WeakMap(); // our badge -> the site's anchor it replaced
-export function takeOverAnchor(anchor, match) {
+// The site's link becomes one of our badges to scripture.guide. The site's original destination
+// is kept as a small chain-link icon; a run of taken-over links shares one stack of those icons
+// after the run (see stackOriginals). The original element is kept so removeAllReflinks can put
+// it back.
+const takeovers = new WeakMap(); // our badge -> { anchor: the site's link, original: its icon link }
+export function takeOverAnchor(anchor, match, { stack = false } = {}) {
   const doc = anchor.ownerDocument;
   const text = anchor.textContent;
   const badge = doc.createElement('a');
@@ -144,7 +169,7 @@ export function takeOverAnchor(anchor, match) {
   badge.setAttribute('target', '_blank');
   badge.setAttribute('rel', 'noopener noreferrer');
 
-  const label = 'Open the original link for ' + text.trim();
+  const label = 'Open the original link for ' + (match.ref || text.trim());
   const original = doc.createElement('a');
   original.className = 'sg_origlink';
   original.setAttribute('href', anchor.getAttribute('href') || '');
@@ -155,18 +180,32 @@ export function takeOverAnchor(anchor, match) {
   original.appendChild(makeIcon(doc, ORIGINAL_LINK_SVG));
 
   anchor.replaceWith(badge);
-  badge.after(original);
-  originals.set(badge, anchor);
+  if (!stack) badge.after(original);
+  takeovers.set(badge, { anchor, original });
   return badge;
+}
+
+// Put the original-link icons of a run's badges together, overlapping, right after `after`
+// (the run's last element). A single icon goes in on its own.
+export function stackOriginals(badges, after) {
+  const originals = badges.map((b) => takeovers.get(b)).filter(Boolean).map((t) => t.original);
+  if (!originals.length || !after) return null;
+  if (originals.length === 1) { after.after(originals[0]); return originals[0]; }
+  const stack = after.ownerDocument.createElement('span');
+  stack.className = 'sg_origstack';
+  for (const o of originals) stack.appendChild(o);
+  after.after(stack);
+  return stack;
 }
 
 export function removeAllReflinks(root) {
   for (const badge of [...root.querySelectorAll('a.sg_takeover')]) {
-    const anchor = originals.get(badge);
-    const next = badge.nextElementSibling;
-    if (next && next.classList.contains('sg_origlink')) next.remove();
-    if (anchor) badge.replaceWith(anchor);
+    const t = takeovers.get(badge);
+    if (!t) continue;
+    t.original.remove();
+    badge.replaceWith(t.anchor);
   }
+  for (const el of [...root.querySelectorAll('.sg_origstack')]) el.remove();
   for (const el of [...root.querySelectorAll('a.sg_reflink')]) el.remove();
   for (const a of [...root.querySelectorAll('[' + MARK + ']')]) a.removeAttribute(MARK);
 }

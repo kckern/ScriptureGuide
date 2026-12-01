@@ -5,7 +5,7 @@
 // ("Gen2", "Rev 3.0"), not citations.
 const SKIP_SELECTOR = 'script,style,noscript,textarea,code,pre,svg,select,button,input,title,' +
   '#productTitle,[data-component-type="s-title-instructions-style"],' +
-  '[contenteditable]:not([contenteditable="false"]),.sg_autolink,.sg_reflink,.sg_origlink';
+  '[contenteditable]:not([contenteditable="false"]),.sg_autolink,.sg_reflink,.sg_origlink,.sg_origstack';
 
 // Short anchors that read like a reference are the footnote path's job and must not be linked twice.
 // A long anchor is a card or headline that merely contains a reference (Reddit wraps whole post

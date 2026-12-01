@@ -109,3 +109,22 @@ span.sg_inlink {
 }
 span.sg_inlink:focus { outline: none !important; }
 span.sg_inlink:focus-visible { outline: 2px solid #552B1B !important; outline-offset: 1px !important; }
+
+/* The original-link icons of a run of taken-over links, overlapped like a stack of cards.
+   Hovering spreads them so each can be clicked. */
+span.sg_origstack {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-left: 0.15em !important;
+  vertical-align: -0.1em !important;
+}
+span.sg_origstack a.sg_origlink {
+  margin-left: -0.3em !important;
+  transition: margin-left 120ms ease !important;
+}
+span.sg_origstack a.sg_origlink:first-child { margin-left: 0 !important; }
+span.sg_origstack:hover a.sg_origlink,
+span.sg_origstack:focus-within a.sg_origlink { margin-left: 0.1em !important; }
+span.sg_origstack:hover a.sg_origlink:first-child,
+span.sg_origstack:focus-within a.sg_origlink:first-child { margin-left: 0 !important; }
+span.sg_origstack a.sg_origlink svg { vertical-align: 0 !important; }

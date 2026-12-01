@@ -99,6 +99,11 @@ describe('collectAnchorGroups', () => {
     expect(collectAnchorGroups(b).map((g) => g.length)).toEqual([1, 1]);
   });
 
+  test('a span holding only a joiner does not break the run', () => {
+    const b = body('<p>(<a href="/a">D&C 76:21</a>;<span>&nbsp;</span><a href="/b">132:15-17</a><span>).</span></p>');
+    expect(collectAnchorGroups(b).map((g) => g.map((a) => a.textContent))).toEqual([['D&C 76:21', '132:15-17']]);
+  });
+
   test('prose words between anchors break the run', () => {
     const b = body('<p><a href="/a">Matt. 4:4</a> which quotes <a href="/b">Deut. 8:3</a></p>');
     expect(collectAnchorGroups(b).map((g) => g.length)).toEqual([1, 1]);
@@ -161,5 +166,66 @@ describe('taking over a link whose whole text is a reference', () => {
     const a = setup('<p><a href="/x">Acts 4:12</a></p>');
     takeOverAnchor(a, { start: 0, end: 9, ref: 'Acts 4:12' });
     expect(collectAnchorCandidates(document.body)).toEqual([]);
+  });
+});
+
+describe('runs of separately linked citations (josephlied.com)', () => {
+  const fn = require('../../src/content/footnotes.js');
+  const { findReferences } = require('scripture-guide');
+
+  test('bare chapter:verse text is recognised, prose is not', () => {
+    expect(fn.isBareChapterVerse('40:8')).toBe(true);
+    expect(fn.isBareChapterVerse('132:15-23, 29, 37')).toBe(true);
+    expect(fn.isBareChapterVerse('24:35;')).toBe(true);
+    expect(fn.isBareChapterVerse('12:13ff.')).toBe(true);
+    expect(fn.withoutFollowing('12:13ff.')).toBe('12:13');
+    expect(fn.withoutFollowing(' 40:8 ')).toBe('40:8');
+    expect(fn.isBareChapterVerse('3:16 for')).toBe(false);
+    expect(fn.isBareChapterVerse('Matt 16:18')).toBe(false);
+    expect(fn.isBareChapterVerse('10:30 am')).toBe(false);
+  });
+
+  test('bookOf strips the chapter and verse', () => {
+    expect(fn.bookOf('Doctrine and Covenants 76:21')).toBe('Doctrine and Covenants');
+    expect(fn.bookOf('1 Nephi 5:14')).toBe('1 Nephi');
+    expect(fn.bookOf('Psalms 12:6-7')).toBe('Psalms');
+  });
+
+  test('a bare link joins the run before it, and is dropped when nothing names its book', () => {
+    document.body.innerHTML = '<p>(<a href="/1">Ps 12:6–7</a>; <a href="/2">Isa 9:6–7</a>; <a href="/3">40:8</a>;&nbsp;' +
+      '<a href="/4">Matt 16:18</a>; <a href="/5">24:35</a>) and <a href="/6">3:16</a></p>';
+    const groups = fn.collectAnchorGroups(document.body).map((g) => g.map((a) => a.textContent));
+    expect(groups).toEqual([['Ps 12:6–7', 'Isa 9:6–7', '40:8', 'Matt 16:18', '24:35']]);
+  });
+
+  test('the parser reads a bare link once given the previous book', () => {
+    const [m] = findReferences('Doctrine and Covenants 132:15-23, 29, 37');
+    expect(m.ref).toMatch(/^Doctrine and Covenants 132:15/);
+  });
+
+  test('a run of badges shares one stack of original-link icons after the run', () => {
+    document.body.innerHTML = '<p>(<a href="/1">D&C 76:21</a>; <a href="/2">132:15-17</a>).</p>';
+    const [a1, a2] = document.querySelectorAll('a');
+    const b1 = fn.takeOverAnchor(a1, { ref: 'Doctrine and Covenants 76:21' }, { stack: true });
+    const b2 = fn.takeOverAnchor(a2, { ref: 'Doctrine and Covenants 132:15-17' }, { stack: true });
+    const stack = fn.stackOriginals([b1, b2], b2);
+    const p = document.querySelector('p');
+    expect(p.textContent).toBe('(D&C 76:21; 132:15-17).');
+    expect(b1.nextSibling.nodeValue).toBe('; ');
+    expect(b2.nextElementSibling).toBe(stack);
+    expect(stack.className).toBe('sg_origstack');
+    expect([...stack.querySelectorAll('a.sg_origlink')].map((o) => o.getAttribute('href'))).toEqual(['/1', '/2']);
+    expect(b2.getAttribute('href')).toBe('https://scripture.guide/' + require('scripture-guide').toSlug('Doctrine and Covenants 132:15-17'));
+
+    fn.removeAllReflinks(document);
+    expect(p.innerHTML).toBe('(<a href="/1">D&amp;C 76:21</a>; <a href="/2">132:15-17</a>).');
+  });
+
+  test('a single badge keeps its icon right after it, with no stack', () => {
+    document.body.innerHTML = '<p><a href="/1">Acts 4:12</a></p>';
+    const b = fn.takeOverAnchor(document.querySelector('a'), { ref: 'Acts 4:12' }, { stack: true });
+    fn.stackOriginals([b], b);
+    expect(b.nextElementSibling.className).toBe('sg_origlink');
+    expect(document.querySelector('.sg_origstack')).toBeNull();
   });
 });

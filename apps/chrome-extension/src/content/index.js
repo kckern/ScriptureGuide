@@ -12,7 +12,10 @@ import { mergeSettings, siteEnabled } from '../shared/settings.js';
 import { startState, rememberVisit, STORAGE_KEY } from '../shared/hostMemory.js';
 import { collectCandidates, isCandidate } from './detect.js';
 import { removeAllAnnotations } from './annotate.js';
-import { collectAnchorGroups, annotateAnchor, removeAllReflinks, isWholeReference, takeOverAnchor, MARK } from './footnotes.js';
+import {
+  collectAnchorGroups, annotateAnchor, removeAllReflinks, isWholeReference, takeOverAnchor,
+  stackOriginals, isBareChapterVerse, withoutFollowing, bookOf, MARK
+} from './footnotes.js';
 import { createQueue } from './scheduler.js';
 import { createObserver } from './observer.js';
 import { chunkText } from './chunker.js';
@@ -111,23 +114,35 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
     const anchors = group.filter((a) => a.isConnected && !a.hasAttribute(MARK));
     if (!anchors.length) return;
     const combined = [];
+    const badges = [];
     let lastKept = null;
+    let book = null; // book of the run's last reference, for bare "40:8" links
     const options = { ...detectOptions(), contextAware: governor.contextAware && settings.detection.contextAware };
     const start = performance.now();
     for (const anchor of anchors) {
+      const bare = isBareChapterVerse(anchor.textContent);
+      const text = bare ? (book ? book + ' ' + withoutFollowing(anchor.textContent) : '') : anchor.textContent;
       let matches = null;
-      try { matches = findReferences(anchor.textContent, options); } catch (e) { /* skip */ }
+      try { matches = text ? findReferences(text, options) : null; } catch (e) { /* skip */ }
       anchor.setAttribute(MARK, 'true');
       if (!matches || !matches.length) continue;
-      if (matches.length === 1 && isWholeReference(anchor.textContent, matches[0])) {
-        takeOverAnchor(anchor, matches[0]);
+      book = bookOf(matches[matches.length - 1].ref) || book;
+      if (matches.length === 1 && isWholeReference(text, matches[0])) {
+        badges.push(takeOverAnchor(anchor, matches[0], { stack: true }));
       } else {
         combined.push(...matches);
         lastKept = anchor;
       }
     }
     governor.recordLocal(performance.now() - start);
-    if (combined.length && lastKept) annotateAnchor(lastKept, combined);
+    const reflink = combined.length && lastKept ? annotateAnchor(lastKept, combined) : null;
+    if (badges.length) {
+      // The icons go after whichever comes last in the run: the last badge or the 🔗.
+      const lastBadge = badges[badges.length - 1];
+      const end = reflink && (lastBadge.compareDocumentPosition(reflink) & Node.DOCUMENT_POSITION_FOLLOWING)
+        ? reflink : lastBadge;
+      stackOriginals(badges, end);
+    }
   };
 
   const queue = createQueue((item) => {
