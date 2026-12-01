@@ -1,5 +1,11 @@
 # scripture-guide-chrome-extension
 
+## 2.2.11
+
+### Patch Changes
+
+- 9b4550a: A run of linked citations becomes one badge. A Bible version after a reference ("James 2:13, NASB", "(ESV)" after a quoted verse) opens that translation. Badges and icon stacks no longer make a line taller.
+
 ## 2.2.10
 
 ### Patch Changes
