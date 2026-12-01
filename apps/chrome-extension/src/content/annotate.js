@@ -4,6 +4,7 @@
 // sibling nodes, event listeners, and HTML-special characters are preserved.
 
 import { toSlug } from 'scripture-guide';
+import { versionAt, versionAfterQuote, versionUrl } from './version.js';
 
 // matches: [{ start, end, text, ref, verse_ids }] with offsets into
 // textNode.nodeValue. `processed` (a WeakSet) records the plain text nodes we
@@ -26,11 +27,25 @@ export function annotateTextNode(textNode, matches, processed) {
     frag.appendChild(t);
   };
 
-  for (const m of matches) {
+  for (let i = 0; i < matches.length; i++) {
+    const m = matches[i];
     if (m.start < cursor || m.end > text.length || m.end <= m.start) continue; // overlap/bounds guard
     addText(text.slice(cursor, m.start));
-    const label = text.slice(m.start, m.end);
-    const url = 'https://scripture.guide/' + toSlug(m.ref || label);
+    // A version named right after the reference ("James 2:13, NASB") joins the badge and picks
+    // the translation, unless that text belongs to the next reference.
+    // A version after a quotation that follows the reference sets the translation only.
+    let end = m.end;
+    let slug = null;
+    const next = matches[i + 1];
+    const fits = (len) => !next || m.end + len <= next.start;
+    const version = versionAt(text.slice(m.end));
+    if (version && fits(version.length)) { end = m.end + version.length; slug = version.slug; }
+    else {
+      const quoted = versionAfterQuote(text.slice(m.end));
+      if (quoted && fits(quoted.end)) slug = quoted.slug;
+    }
+    const label = text.slice(m.start, end);
+    const url = versionUrl(slug, toSlug(m.ref || label));
     let a;
     if (inAnchor) {
       // An <a> cannot nest in an <a>. The click handler in index.js opens data-href.
@@ -50,7 +65,7 @@ export function annotateTextNode(textNode, matches, processed) {
     }
     frag.appendChild(a);
     links.push(a);
-    cursor = m.end;
+    cursor = end;
   }
   addText(text.slice(cursor));
 

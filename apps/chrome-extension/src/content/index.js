@@ -14,7 +14,7 @@ import { collectCandidates, isCandidate } from './detect.js';
 import { removeAllAnnotations } from './annotate.js';
 import {
   collectAnchorGroups, annotateAnchor, removeAllReflinks, isWholeReference, takeOverAnchor,
-  stackOriginals, extendTakeover, isBareChapterVerse, withoutFollowing, bookOf, MARK
+  stackOriginals, extendTakeover, absorbVersion, isBareChapterVerse, withoutFollowing, bookOf, MARK
 } from './footnotes.js';
 import { createQueue } from './scheduler.js';
 import { createObserver } from './observer.js';
@@ -127,12 +127,15 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
       try { matches = text ? findReferences(text, options) : null; } catch (e) { /* skip */ }
       anchor.setAttribute(MARK, 'true');
       if (!matches || !matches.length) { lastBadge = null; continue; }
+      const prevBook = book;
       book = bookOf(matches[matches.length - 1].ref) || book;
       if (matches.length === 1 && isWholeReference(text, matches[0])) {
-        // A bare "40:8" right after the badge for "Isa 9:6-7" joins it as one link.
+        // A citation right after a badge joins it, so a run ("Isa 9:6-7; 40:8; Matt 16:18") is one
+        // link. Its reference drops the book when the one before named the same book.
         const prev = badges[badges.length - 1];
-        const own = withoutFollowing(anchor.textContent);
-        if (!(bare && prev === lastBadge && extendTakeover(prev, anchor, own, matches[0].ref))) {
+        const ref = matches[0].ref;
+        const own = book && book === prevBook ? ref.slice(book.length).trim() : ref;
+        if (!(prev && prev === lastBadge && extendTakeover(prev, anchor, own, ref))) {
           badges.push(takeOverAnchor(anchor, matches[0], { stack: true }));
         }
         lastBadge = badges[badges.length - 1];
@@ -145,6 +148,7 @@ const CHANGED_TEXT_DELAY_MS = 3000; // text that keeps changing is re-parsed at 
     governor.recordLocal(performance.now() - start);
     const reflink = combined.length && lastKept ? annotateAnchor(lastKept, combined) : null;
     if (badges.length) {
+      absorbVersion(badges[badges.length - 1]);
       // The icons go after whichever comes last in the run: the last badge or the 🔗.
       const tail = badges[badges.length - 1];
       const end = reflink && (tail.compareDocumentPosition(reflink) & Node.DOCUMENT_POSITION_FOLLOWING)

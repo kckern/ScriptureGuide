@@ -229,6 +229,7 @@ describe('runs of separately linked citations (josephlied.com)', () => {
     const stack = fn.stackOriginals([b], b);
     const p = document.querySelector('p');
     expect(p.querySelectorAll('a.sg_autolink').length).toBe(1);
+    expect(b.classList.contains('sg_merged')).toBe(true);
     expect(b.textContent).toBe('D&C 76:21;\u00a0132:15-17');
     expect(b.getAttribute('href')).toBe('https://scripture.guide/' +
       require('scripture-guide').toSlug('Doctrine and Covenants 76:21; 132:15-17'));

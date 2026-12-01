@@ -4,6 +4,7 @@
 // page's own links.
 
 import { toSlug } from 'scripture-guide';
+import { versionAt, versionAfterQuote, versionUrl } from './version.js';
 
 export const MARK = 'data-sg-reflinked';
 
@@ -213,6 +214,31 @@ export function extendTakeover(badge, anchor, ref, fullRef) {
   const combined = t.refs.join('; ');
   badge.setAttribute('href', 'https://scripture.guide/' + toSlug(combined));
   badge.setAttribute('title', combined);
+  badge.classList.add('sg_merged');
+  return true;
+}
+
+// A version named in the text right after a badge ("James 2:13</a>, NASB") moves into the
+// badge and sets the translation of its link; one after a quotation that follows the badge
+// ('Rom 11:29</a>: "..." (NASB)') sets the translation only. Returns true when either did.
+export function absorbVersion(badge) {
+  const t = takeovers.get(badge);
+  const next = badge.nextSibling;
+  if (!t || !next || next.nodeType !== 3) return false;
+  const version = versionAt(next.nodeValue);
+  if (!version) {
+    const quoted = versionAfterQuote(next.nodeValue);
+    if (!quoted) return false;
+    badge.setAttribute('href', versionUrl(quoted.slug, toSlug(t.refs.join('; '))));
+    return true;
+  }
+  const taken = next.nodeValue.slice(0, version.length);
+  const rest = next.nodeValue.slice(version.length);
+  badge.textContent += taken;
+  const kept = badge.ownerDocument.createTextNode(taken);
+  t.parts.push(kept); // put back on removal
+  if (rest) next.nodeValue = rest; else next.remove();
+  badge.setAttribute('href', versionUrl(version.slug, toSlug(t.refs.join('; '))));
   return true;
 }
 

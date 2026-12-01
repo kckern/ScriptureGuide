@@ -22,6 +22,11 @@
   display: inline-block !important;
   max-width: 100% !important;
   vertical-align: baseline !important;
+  /* One em tall, with the negative margin cancelling the border, so the badge fits inside any
+     line of text at least 1em high and adding one never makes its line taller. */
+  line-height: 1 !important;
+  margin-top: -1px !important;
+  margin-bottom: -1px !important;
   -webkit-box-decoration-break: clone !important;
   box-decoration-break: clone !important;
   box-sizing: border-box !important;
@@ -35,6 +40,12 @@
 
 /* No blue focus ring after a click. Keyboard focus still shows, as a thin outline in the
    badge's brown. */
+/* A run of citations merged into one badge is long, so it flows with the text and breaks
+   between lines like a phrase; each line's piece keeps the border (box-decoration-break). */
+:root[data-sg-style="badge"] a.sg_autolink.sg_merged {
+  display: inline !important;
+}
+
 a.sg_autolink:focus,
 a.sg_origlink:focus {
   outline: none !important;
@@ -112,11 +123,12 @@ span.sg_inlink:focus-visible { outline: 2px solid #552B1B !important; outline-of
 
 /* The original-link icons of a run of taken-over links, overlapped like a stack of cards.
    Hovering spreads them so each can be clicked. */
+/* Inline, like a single icon: a flex box would make each icon a block with its own line box,
+   which is taller than the text line and pushes the line down. */
 span.sg_origstack {
-  display: inline-flex !important;
-  align-items: center !important;
+  display: inline !important;
   margin-left: 0.15em !important;
-  vertical-align: -0.1em !important;
+  white-space: nowrap !important;
 }
 span.sg_origstack a.sg_origlink {
   margin-left: -0.3em !important;
@@ -127,4 +139,3 @@ span.sg_origstack:hover a.sg_origlink,
 span.sg_origstack:focus-within a.sg_origlink { margin-left: 0.1em !important; }
 span.sg_origstack:hover a.sg_origlink:first-child,
 span.sg_origstack:focus-within a.sg_origlink:first-child { margin-left: 0 !important; }
-span.sg_origstack a.sg_origlink svg { vertical-align: 0 !important; }
