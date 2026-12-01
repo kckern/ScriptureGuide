@@ -1,5 +1,11 @@
 # scripture-guide-chrome-extension
 
+## 2.2.9
+
+### Patch Changes
+
+- 5db4072: A linked citation and the bare links that continue it ("Isa 9:6-7; 40:8") become one Scripture Guide link.
+
 ## 2.2.8
 
 ### Patch Changes
