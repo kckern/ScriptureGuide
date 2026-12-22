@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.31.1",
-    "mysql2": "^3.24.6"
+    "mysql2": "^3.27.0"
   },
   "overrides": {
     "human-id": "4.0.0"
