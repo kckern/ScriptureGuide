@@ -39,7 +39,7 @@
     "ipaddr.js": "^1.9.1",
     "jpeg-js": "^0.4.4",
     "js-yaml": "^4.3.2",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.27.0",
     "opentype.js": "^2.0.0",
     "proxy-addr": "^2.0.8",
     "satori": "^0.63.2",
