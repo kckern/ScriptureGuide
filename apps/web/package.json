@@ -42,7 +42,7 @@
     "mysql2": "^3.27.0",
     "opentype.js": "^2.0.0",
     "proxy-addr": "^2.0.8",
-    "satori": "^0.63.2",
+    "satori": "^0.67.1",
     "scripture-guide": "^1.1.0"
   },
   "devDependencies": {
